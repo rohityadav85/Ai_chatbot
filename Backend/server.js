@@ -4,7 +4,7 @@ import dotenv from "dotenv";
 import fetch from "node-fetch";
 
 dotenv.config();
-sd
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -12,12 +12,9 @@ app.use(express.json());
 app.post("/ask", async (req, res) => {
   const { question } = req.body;
 
-  // 1️⃣ Check API Key
   if (!process.env.OPENROUTER_API_KEY) {
     console.error("❌ Missing OPENROUTER_API_KEY in .env");
-    return res.status(500).json({
-      error: "OPENROUTER_API_KEY missing in .env file"
-    });
+    return res.status(500).json({ error: "OPENROUTER_API_KEY missing in .env file" });
   }
 
   console.log("📩 Incoming question:", question);
@@ -28,9 +25,6 @@ app.post("/ask", async (req, res) => {
       model: "openai/gpt-3.5-turbo",
       messages: [{ role: "user", content: question }]
     };
-
-    console.log("🌐 API URL:", apiURL);
-    console.log("📦 Request Body:", JSON.stringify(payload, null, 2));
 
     const response = await fetch(apiURL, {
       method: "POST",
@@ -47,15 +41,21 @@ app.post("/ask", async (req, res) => {
     let data;
     try {
       data = JSON.parse(textResponse);
-    } catch (parseError) {
-      throw new Error("Failed to parse API response as JSON");
+    } catch {
+      return res.status(500).json({ error: "Invalid JSON response from OpenRouter" });
+    }
+
+    if (data.error) {
+      console.error("❌ OpenRouter API Error:", data.error);
+      return res.status(data.error.code || 500).json({ error: data.error.message });
     }
 
     if (!data.choices || data.choices.length === 0) {
-      throw new Error("No choices returned from OpenRouter");
+      return res.status(500).json({ error: "No choices returned from OpenRouter" });
     }
 
     res.json({ answer: data.choices[0].message.content });
+
   } catch (error) {
     console.error("❌ Backend Error:", error);
     res.status(500).json({ error: error.message });
